@@ -1,13 +1,13 @@
 import comm_module as comm # unfinished for now, replace with actual file name later when available.
 import satellite_module as satmod # same as comm module comments
-import compression.py as comp
-import json,time,os,threading
+import compression as comp
+import json,time,os,threading,schedule
 from datetime import datetime
 
 class Scheduler:
     def __init__(self):
         print("Initializing scheduler")
-        threading.Thread(target=self.check_date,daemon=False).start()
+        threading.Thread(target=self.check_date,daemon=True).start()
     def get_comms_info(self,info):
         '''
         Retrieves communication info with the satellite such as time of next passage in a json file format.
@@ -18,7 +18,7 @@ class Scheduler:
         '''
         Gives the comm module information in the format of a json file. Examples of information: path of the new, compressed image that is located in storage.
         '''
-        info = info.dumps()
+        info = json.dumps(info)
         comm.upload(info)
 
     def save_comms_data(self,data,new=False):
@@ -49,15 +49,16 @@ class Scheduler:
         return f"Comms module status: {comms_check}, Satellite module status: {sat_check}, Compression active status: {comp_check}"
     
     def check_date(self):
-        while True:
-            with open('comms_info.json','r') as f:
-                s = f.read()
-                data = json.loads(s)
-            for dt in data:
-                result = around_current_date(dt['date'],10)
-                if result[0]:
-                    print(f" {dt['name']} is passing over {dt['location']} in {result[1]} minutes")
-            time.sleep(60)
+        schedule.every(1).minutes(self.check_dates)
+
+    def check_dates(self):
+        with open('comms_info.json','r') as f:
+            s = f.read()
+            data = json.loads(s)
+        for dt in data:
+            result = around_current_date(dt['date'],10)
+            if result[0]:
+                print(f" {dt['name']} is passing over {dt['location']} in {result[1]} minutes")
 
 def get_incremented_file_path(path):
     '''
@@ -73,7 +74,7 @@ def get_incremented_file_path(path):
 
 def around_current_date(date,difference):
     ''' Return true if the date specified is in the difference in minutes'''
-    diff = abs(date - datetime.now())
-    return (diff < difference,diff) #TODO fix for current timezone and make date and datetime compatible
+    diff = date - datetime.now()
+    return (0 <= diff < difference,diff) #TODO fix for current timezone and make date and datetime compatible
 
 scheduler = Scheduler()
