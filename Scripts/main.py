@@ -1,22 +1,26 @@
 import comm_module as comm # unfinished for now, replace with actual file name later when available.
-
-import json,time,os
+import satellite_module as satmod # same as comm module comments
+import compression.py as comp
+import json,time,os,threading
+from datetime import datetime
 
 class Scheduler:
     def __init__(self):
-        pass
+        print("Initializing scheduler")
+        threading.Thread(target=self.check_date,daemon=False).start()
     def get_comms_info(self,info):
         '''
         Retrieves communication info with the satellite such as time of next passage in a json file format.
-        '''   
+        '''
         self.save_comms_data(info)
 
-    def give_comms_info(self):
+    def send_info_comms(self,info):
         '''
         Gives the comm module information in the format of a json file. Examples of information: path of the new, compressed image that is located in storage.
         '''
-        info = "".dumps()
+        info = info.dumps()
         comm.upload(info)
+
     def save_comms_data(self,data,new=False):
         '''
         Saves the new comms data inside the comms folder. (new) parameter means save it to an incremented path.
@@ -26,6 +30,34 @@ class Scheduler:
             path = get_incremented_file_path(path)
         with open(path,'a') as f:
             f.write(data)
+
+    def send_info_satmod(self,info):
+        info = info.dumps()
+        satmod.upload(info)
+
+    def ping(self):
+        '''Returns True if this script is active'''
+        return 1
+    
+    def check_health(self):
+        '''
+        Pings every module to see if they are active and returns a string that displays which one of them are active/inactive
+        '''
+        comms_check = comm.ping()
+        sat_check = satmod.ping()
+        comp_check = comp.ping()
+        return f"Comms module status: {comms_check}, Satellite module status: {sat_check}, Compression active status: {comp_check}"
+    
+    def check_date(self):
+        while True:
+            with open('comms_info.json','r') as f:
+                s = f.read()
+                data = json.loads(s)
+            for dt in data:
+                result = around_current_date(dt['date'],10)
+                if result[0]:
+                    print(f" {dt['name']} is passing over {dt['location']} in {result[1]} minutes")
+            time.sleep(60)
 
 def get_incremented_file_path(path):
     '''
@@ -38,6 +70,10 @@ def get_incremented_file_path(path):
         if path[:-1] == path:
             x+=1
     return path + str(x)
-    
+
+def around_current_date(date,difference):
+    ''' Return true if the date specified is in the difference in minutes'''
+    diff = abs(date - datetime.now())
+    return (diff < difference,diff) #TODO fix for current timezone and make date and datetime compatible
 
 scheduler = Scheduler()

@@ -1,0 +1,8 @@
+{
+    "ExampleSat": {
+        "name" : "Example for this json file.",
+        "date" : "YYYY-MM-DD-HH-MM-SS in EST (date of passing)",
+        "location": "Coordinates"
+    }
+
+}
